@@ -4,6 +4,7 @@
  *
  * ARCHIVO: Code.gs
  * VERSIÓN 2026
+ * Prueba de despliegue automático via GitHub Actions
  ******************************************************/
 
 //======================================================
