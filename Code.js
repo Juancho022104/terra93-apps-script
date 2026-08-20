@@ -25,6 +25,14 @@ const ENCABEZADOS_HOJA = [
   "Firma Vigilante (URL)", "Firma Residente (URL)", "Observaciones"
 ];
 
+const NOMBRE_HOJA_VEHICULOS = "Registro_Vehiculos_Cargadores";
+
+const ENCABEZADOS_HOJA_VEHICULOS = [
+  "Fecha Registro", "Apartamento", "Placa", "Tipo de Vehículo",
+  "Marca", "Modelo", "Color", "Nombre Residente", "Cédula",
+  "Teléfono", "Correo Residente", "Observaciones"
+];
+
 //======================================================
 // CARGAR SISTEMA WEB
 //======================================================
@@ -72,6 +80,130 @@ function obtenerHojaRegistro() {
   }
 
   return hoja;
+}
+
+//======================================================
+// HOJA DE VEHÍCULOS AUTORIZADOS ZONA DE CARGA (se crea sola si no existe)
+//======================================================
+
+function obtenerHojaVehiculos() {
+  var libro = SpreadsheetApp.getActiveSpreadsheet();
+  var hoja = libro.getSheetByName(NOMBRE_HOJA_VEHICULOS);
+
+  if (!hoja) {
+    hoja = libro.insertSheet(NOMBRE_HOJA_VEHICULOS);
+    hoja.appendRow(ENCABEZADOS_HOJA_VEHICULOS);
+    hoja.setFrozenRows(1);
+  }
+
+  return hoja;
+}
+
+//======================================================
+// BUSCAR VEHÍCULO YA REGISTRADO POR PLACA
+//======================================================
+
+function buscarVehiculoRegistrado(placa) {
+  var hoja = obtenerHojaVehiculos();
+  var datos = hoja.getDataRange().getValues();
+
+  for (var i = 1; i < datos.length; i++) {
+    if (String(datos[i][2]).trim().toUpperCase() === String(placa).trim().toUpperCase()) {
+      return { fila: i + 1, datos: datos[i] };
+    }
+  }
+
+  return null;
+}
+
+//======================================================
+// VALIDAR DATOS DE REGISTRO DE VEHÍCULO
+//======================================================
+
+function validarVehiculo(datos) {
+  if (!datos.apto) {
+    throw new Error("El apartamento es obligatorio.");
+  }
+
+  if (!datos.placa) {
+    throw new Error("La placa es obligatoria.");
+  }
+
+  if (!datos.tipoVehiculo) {
+    throw new Error("El tipo de vehículo es obligatorio.");
+  }
+
+  if (!datos.nombre) {
+    throw new Error("El nombre del residente es obligatorio.");
+  }
+
+  if (!datos.cedula) {
+    throw new Error("La cédula del residente es obligatoria.");
+  }
+
+  if (!datos.telefono) {
+    throw new Error("El teléfono del residente es obligatorio.");
+  }
+
+  if (!datos.correoResidente) {
+    throw new Error("El correo del residente es obligatorio.");
+  }
+
+  if (!validarCorreo(datos.correoResidente)) {
+    throw new Error("El correo del residente no es válido.");
+  }
+
+  return true;
+}
+
+//======================================================
+// REGISTRAR VEHÍCULO AUTORIZADO PARA ZONA DE CARGA
+//======================================================
+
+function registrarVehiculo(datos) {
+  try {
+    validarVehiculo(datos);
+
+    datos.apto = String(datos.apto).trim().toUpperCase();
+    datos.placa = String(datos.placa).trim().toUpperCase();
+
+    var existente = buscarVehiculoRegistrado(datos.placa);
+
+    if (existente) {
+      throw new Error(
+        "La placa " + datos.placa + " ya está registrada para el apartamento " +
+        existente.datos[1] + ". Si los datos cambiaron, contacte a la administración."
+      );
+    }
+
+    var hoja = obtenerHojaVehiculos();
+
+    hoja.appendRow([
+      new Date(),                    // Fecha Registro
+      datos.apto,                    // Apartamento
+      datos.placa,                   // Placa
+      datos.tipoVehiculo,            // Tipo de Vehículo
+      datos.marca || "",             // Marca
+      datos.modelo || "",            // Modelo
+      datos.color || "",             // Color
+      datos.nombre,                  // Nombre Residente
+      datos.cedula,                  // Cédula
+      datos.telefono,                // Teléfono
+      datos.correoResidente,         // Correo Residente
+      datos.observaciones || ""      // Observaciones
+    ]);
+
+    return {
+      success: true,
+      mensaje: "Vehículo registrado correctamente."
+    };
+
+  } catch (error) {
+    return {
+      success: false,
+      mensaje: error.message
+    };
+  }
 }
 
 //======================================================
